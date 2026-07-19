@@ -1,0 +1,80 @@
+From 5ee5cf389ba1a1ef645b69fb7c67973ea6e8ab6e Mon Sep 17 00:00:00 2001
+From: dy0422 <79406702+dy0422@users.noreply.github.com>
+Date: Sun, 19 Jul 2026 17:27:49 +0800
+Subject: [PATCH] fix(swu): use inbound SPI for Child SA rekey
+
+---
+ pkg/swu/state_rekey.go      | 13 ++++++++++---
+ pkg/swu/state_rekey_test.go | 18 ++++++++++++++++++
+ 2 files changed, 28 insertions(+), 3 deletions(-)
+ create mode 100644 pkg/swu/state_rekey_test.go
+
+diff --git a/pkg/swu/state_rekey.go b/pkg/swu/state_rekey.go
+index 9e883f3..016345b 100644
+--- a/pkg/swu/state_rekey.go
++++ b/pkg/swu/state_rekey.go
+@@ -19,9 +19,10 @@ func (s *Session) RekeyChildSA() error {
+ 	s.rekeyMu.Lock()
+ 	defer s.rekeyMu.Unlock()
+ 
+-	if s.ChildSAOut == nil {
++	if s.ChildSAOut == nil || s.ChildSAIn == nil {
+ 		return errors.New("没有活动的 CHILD_SA 可以 Rekey")
+ 	}
++	oldInSPI := s.inboundChildSASPI()
+ 
+ 	// 冷却期去重（在 mutex 内检查，确保第二个 goroutine 能看到最新的 lastRekeyTime）
+ 	if !s.lastRekeyTime.IsZero() && time.Since(s.lastRekeyTime) < 30*time.Second {
+@@ -70,7 +71,7 @@ func (s *Session) RekeyChildSA() error {
+ 
+ 	// 5. REKEY_SA Notify (告知要 Rekey 哪个 SA)
+ 	oldSPIBytes := make([]byte, 4)
+-	binary.BigEndian.PutUint32(oldSPIBytes, s.ChildSAOut.SPI)
++	binary.BigEndian.PutUint32(oldSPIBytes, oldInSPI)
+ 	rekeyNotify := &ikev2.EncryptedPayloadNotify{
+ 		ProtocolID: ikev2.ProtoESP,
+ 		SPI:        oldSPIBytes,
+@@ -262,9 +263,15 @@ func (s *Session) handleCreateChildSAResp(data []byte, niNonce []byte, newSPI ui
+ 	}
+ 
+ 	// 同步发送删除旧 SA 的通知（不用 goroutine，避免 msgID 竞争）
+-	if err := s.sendDeleteChildSA([]uint32{oldOutSPI}); err != nil {
++	if err := s.sendDeleteChildSA([]uint32{oldInSPI}); err != nil {
+ 		s.Logger.Warn("发送旧 Child SA Delete 通知失败", logger.Err(err))
+ 	}
+ 
+ 	return nil
+ }
++
++// inboundChildSASPI returns the SPI the peer uses for ESP packets sent to us.
++// IKEv2 REKEY_SA and Delete payloads identify a Child SA with this inbound SPI.
++func (s *Session) inboundChildSASPI() uint32 {
++	return s.ChildSAIn.SPI
++}
+diff --git a/pkg/swu/state_rekey_test.go b/pkg/swu/state_rekey_test.go
+new file mode 100644
+index 0000000..ad7f168
+--- /dev/null
++++ b/pkg/swu/state_rekey_test.go
+@@ -0,0 +1,18 @@
++package swu
++
++import (
++	"testing"
++
++	"github.com/1239t/swu-go/pkg/ipsec"
++)
++
++func TestInboundChildSASPI(t *testing.T) {
++	s := &Session{
++		ChildSAIn:  &ipsec.SecurityAssociation{SPI: 0x11223344},
++		ChildSAOut: &ipsec.SecurityAssociation{SPI: 0xaabbccdd},
++	}
++
++	if got, want := s.inboundChildSASPI(), uint32(0x11223344); got != want {
++		t.Fatalf("inboundChildSASPI() = %#x, want %#x", got, want)
++	}
++}
+-- 
+2.54.0.windows.1
+

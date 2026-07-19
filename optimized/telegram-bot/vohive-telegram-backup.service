@@ -1,0 +1,8 @@
+[Unit]
+Description=Encrypted VoHive backup
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/bin/python3 /opt/vohive-telegram-bot/backup.py
+Nice=10

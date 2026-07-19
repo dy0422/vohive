@@ -1,0 +1,29 @@
+[Unit]
+Description=VoHive Telegram SMS Bot
+After=network-online.target vohive.service
+Wants=network-online.target
+Requires=vohive.service
+
+[Service]
+Type=simple
+User=vohivebot
+Group=vohivebot
+SupplementaryGroups=systemd-journal
+WorkingDirectory=/opt/vohive-telegram-bot
+EnvironmentFile=/opt/vohive-telegram-bot/config.env
+ExecStart=/usr/bin/python3 /opt/vohive-telegram-bot/bot.py
+Restart=always
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+LockPersonality=true
+ReadWritePaths=/var/lib/vohive-telegram-bot
+
+[Install]
+WantedBy=multi-user.target

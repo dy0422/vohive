@@ -1,5 +1,11 @@
 # VoHive
 
+> [!IMPORTANT]
+> 本 Fork 提供 **VoHive V2.2 Rekey 优化版**。它修复了 T-Mobile ePDG
+> 在主动 Child SA Rekey 时返回 `NO_PROPOSAL_CHOSEN` 并导致周期性重连的问题，
+> 同时附带中文 Telegram Bot V2.2、升级脚本、回滚脚本和经过实网验证的
+> Linux amd64 发布包。详情见 [optimized/README.md](optimized/README.md)。
+
 [![License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/License-PolyForm--Noncommercial--1.0.0-blue.svg)](https://polyformproject.org/licenses/noncommercial/1.0.0)
 [![Go](https://img.shields.io/badge/Go-1.26%2B-00ADD8?logo=go)](go.mod)
 [![Vue 3](https://img.shields.io/badge/Vue-3-42b883?logo=vue.js)](web/package.json)
